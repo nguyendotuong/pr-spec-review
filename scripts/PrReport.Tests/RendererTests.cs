@@ -112,6 +112,11 @@ public class RendererTests
         Assert.Contains("F-4: Exception message leaks in 500 responses", ReportRenderer.Render(TestReports.Full(), "en", MermaidSource.Cdn, Now, previous));
     }
 
+    // Test and file names have no spaces; without a break point they push the Status column out of the table.
+    [Fact]
+    public void Long_code_names_can_wrap_inside_tables_and_lists() =>
+        Assert.Matches(@"td code,li code[^{]*\{[^}]*overflow-wrap:anywhere", Render(TestReports.Full()));
+
     [Fact]
     public void Three_gates_on_a_floor_do_not_overlap()
     {
