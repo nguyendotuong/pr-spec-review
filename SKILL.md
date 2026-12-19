@@ -1,7 +1,8 @@
 ---
 name: pr-spec-review
-description: Review a pull request (often AI-generated) against its ticket, linked docs and the repo's rules, and produce an HTML report in Vietnamese, English or both: spec summary, AC traceability, a unit test quality review that catches tests written only to pass coverage gates (with mutation checks), class/interface flow diagrams, a 3D before/after illustration, security and deployment checks, design patterns, SOLID, measured benchmarks and checklists, plus a re-review diff after new commits. Works for .NET, Java (Spring) and React (TypeScript) on GitHub or Azure DevOps. Run it only when the user types /pr-spec-review; for any other request to review code or a PR, use the code-review skill instead.
+description: Review a pull request (often AI-generated) against its ticket, linked docs and the repo's rules, and produce an HTML report in Vietnamese, English or both, with a spec summary, AC traceability, a unit test quality review that catches tests written only to pass coverage gates (with mutation checks), class/interface flow diagrams, a 3D before/after illustration, security and deployment checks, design patterns, SOLID, measured benchmarks and checklists, plus a re-review diff after new commits. Works for .NET, Java (Spring) and React (TypeScript) on GitHub or Azure DevOps. Use it only when the user asks for pr-spec-review by name (for example /pr-spec-review, or $pr-spec-review in Codex); for any other request to review code or a PR, use the agent's usual review instead.
 disable-model-invocation: true
+compatibility: "Needs an agent that can run shell commands, the .NET SDK 10 or later, git, and gh or az (or a GitHub or Azure DevOps MCP server)."
 license: MIT, see LICENSE (Copyright (c) 2026 nguyendotuong)
 ---
 
@@ -20,7 +21,7 @@ Report language: `--lang vi`, `--lang en` or `--lang both`. Without the option, 
 - One or more PR links (preferred), numbers or branches. If none, ask. A link carries the host, organization and repository; a bare number only works inside a clone of the right repository.
 - `--lang vi | en | both`.
 - `--bench` (micro, DB and bundle benchmarks even for non-high-risk PRs), `--bench api`, `--bench web`.
-- `--code-review`: also run Claude Code's `code-review` skill for hidden bugs (Step 8). Off by default, because the reviewer usually runs `/code-review` separately.
+- `--code-review`: also run the agent's own code-review skill or command for hidden bugs (Step 8; in Claude Code, `code-review`). Off by default, because the reviewer usually runs it separately.
 
 ## When to read each reference
 
@@ -107,7 +108,7 @@ Why: CI and Sonar already build the PR, run every test and enforce the coverage 
 2. Go through `checklists.md` and the stack file: one row per applicable item with evidence, in a checklist with the right `kind`. Skip items that clearly do not apply. Add the profile's `extra_checks` to `hidden_bugs` when the diff touches their area.
 3. **Security**: `security.endpoints` for every endpoint or route the PR adds or changes; for authentication/authorization changes, every endpoint of the affected controllers or route modules and the default (fallback) policy. Plus checklist kind `security`.
 4. **Deployment**: `deploy.steps` in order (migrations, backfill/seed, configuration and secrets, flags, other services), `deploy.rollback` (how to undo; what cannot be undone), plus checklist kind `deploy`. Always answer: what happens to existing data, users and clients on the first request after deploy?
-5. **With `--code-review` only**: run the `code-review` skill on the PR without `--comment` or `--fix`, never at `max` or `ultra` unless the user asks. Add each issue as a finding with `source: "code-review"` and its confidence; merge duplicates.
+5. **With `--code-review` only**: run the agent's code-review skill or command on the PR (Claude Code: `code-review`, without `--comment` or `--fix`, never at `max` or `ultra` unless the user asks). Add each issue as a finding with `source: "code-review"` and its confidence; merge duplicates. An agent without one: say so once in chat; the hidden-bug checklist in item 2 still applies.
 6. Own findings need evidence and confidence ≥ 80; lower-confidence doubts go to `human_must_check`.
 7. Every finding: `id` (`F-n`, stable across re-reviews) and `comment`: a ready-to-paste PR comment in the report language, 2-4 sentences: what, where (file:line), why it matters, the fix.
 
@@ -130,7 +131,7 @@ Static review (checklist kind `performance`) always. Measured levels follow `ben
 
 ## Step 12: Check and write the report
 
-1. Folder `~/pr-reviews/<repo>/PR-<n>/` (outside the repository): `<sha7>.<lang>.json`, `<sha7>.<lang>.html`, evidence in `evidence/<sha7>/`. All text in the JSON is in that language; `generated_at` is the local time `yyyy-MM-dd HH:mm`.
+1. Folder `~/pr-reviews/<repo>/PR-<n>/` (outside the repository): `<sha7>.<lang>.json`, `<sha7>.<lang>.html`, evidence in `evidence/<sha7>/`. An agent whose sandbox blocks writing there, or blocks the network for `gh`, `az` or the Mermaid CDN, asks the user to allow it; never write the report inside the reviewed repository instead. All text in the JSON is in that language; `generated_at` is the local time `yyyy-MM-dd HH:mm`.
 2. Run the tool; `--artifacts-path` keeps build output out of the skill folder. The first run builds it (~10 s).
    ```
    T="<skill-dir>/scripts/PrReport"; B="${TMPDIR:-/tmp}/pr-report-build"

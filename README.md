@@ -1,6 +1,6 @@
 # pr-spec-review
 
-A Claude Code skill and deterministic .NET 10 report engine for reviewing pull requests (including AI-generated PRs) against their ticket, linked specifications, and repository rules.
+An [Agent Skill](https://agentskills.io) (Claude Code, GitHub Copilot, OpenAI Codex, Antigravity and other agents that can run shell commands) and deterministic .NET 10 report engine for reviewing pull requests (including AI-generated PRs) against their ticket, linked specifications, and repository rules.
 
 Instead of relying solely on an LLM to "promise" it checked every acceptance criterion, `pr-spec-review` enforces review integrity with a strict validator (`PrReport`) that blocks HTML report generation if any AC is skipped, if a test only exists to pad coverage, if benchmark numbers are unverified, or if bilingual reports drift out of sync.
 
@@ -28,23 +28,31 @@ Full sample reports are in [`samples/PR-512`](samples/PR-512): download an `.htm
 
 ## Prerequisites
 
-- **Claude Code** (or a compatible agent skill runner)
+- **An agent that supports Agent Skills and can run shell commands:** Claude Code, GitHub Copilot (CLI, VS Code agent mode), OpenAI Codex (CLI, IDE), Antigravity CLI. See [Using pr-spec-review with other agents](docs/other-agents.md).
 - **.NET 10 SDK** (`dotnet --version`) on the reviewer's machine to run the `PrReport` validator and HTML renderer (regardless of the reviewed PR's stack)
 - *Optional:* Connected MCP servers (GitHub, Azure DevOps, Atlassian) or `gh` / `az` CLI tools
 
 ## Installation
 
-Clone or copy this folder into your Claude Code skills directory (for example `~/.claude/skills/pr-spec-review` or `.claude/skills/pr-spec-review` in your workspace).
+Clone this repository into your agent's skills directory. The folder name must stay `pr-spec-review`, matching `name` in `SKILL.md`.
+
+Claude Code:
 
 ```bash
 git clone https://github.com/nguyendotuong/pr-spec-review.git ~/.claude/skills/pr-spec-review
 ```
 
-Update later with `git pull` in that folder.
+GitHub Copilot, OpenAI Codex and Antigravity all read `~/.agents/skills`:
+
+```bash
+git clone https://github.com/nguyendotuong/pr-spec-review.git ~/.agents/skills/pr-spec-review
+```
+
+To use one copy for every agent, clone into `~/.agents/skills` and link it into `~/.claude/skills` ([other agents](docs/other-agents.md#3-install)). Update later with `git pull` in that folder.
 
 ## Usage
 
-Invoke the skill explicitly with `/pr-spec-review`:
+Invoke the skill explicitly by name: `/pr-spec-review` in Claude Code, Copilot and Antigravity, `$pr-spec-review` in Codex.
 
 ```text
 /pr-spec-review https://github.com/org/repo/pull/42
@@ -60,7 +68,7 @@ Invoke the skill explicitly with `/pr-spec-review`:
 | `--lang vi \| en \| both` | Report language (defaults to the language you prompt in). |
 | `--bench` | Run micro, DB, and bundle benchmarks even for non-high-risk PRs. |
 | `--bench api` / `--bench web` | Run local load tests (`k6`) or Lighthouse audits against base vs. head. |
-| `--code-review` | Also invoke Claude Code's built-in `/code-review` skill for hidden-bug detection. |
+| `--code-review` | Also run the agent's own code-review skill (Claude Code's `/code-review`) for hidden-bug detection; agents without one say so and rely on the hidden-bug checklist. |
 
 Reports are saved outside the reviewed repository in `~/pr-reviews/<repo>/PR-<n>/` so nothing is accidentally committed. Multiple PR links trigger **batch mode**, generating a risk-sorted summary page (`index-<date>.<lang>.html`).
 
@@ -95,7 +103,9 @@ pr-spec-review/
 │   ├── PrReport/                 # .NET 10 CLI: JSON validator, parity checker & HTML renderer
 │   └── PrReport.Tests/           # xUnit test suite for PrReport
 ├── samples/PR-512/               # Sample review and re-review (vi/en) with ticket and evidence
-└── docs/images/                  # Screenshots used in this README
+└── docs/
+    ├── other-agents.md           # Install and use with Copilot, Codex, Antigravity (also other-agents.vi.md)
+    └── images/                   # Screenshots used in this README
 ```
 
 ## Developing `PrReport`
