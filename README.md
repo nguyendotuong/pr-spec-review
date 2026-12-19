@@ -4,6 +4,12 @@ A Claude Code skill and deterministic .NET 10 report engine for reviewing pull r
 
 Instead of relying solely on an LLM to "promise" it checked every acceptance criterion, `pr-spec-review` enforces review integrity with a strict validator (`PrReport`) that blocks HTML report generation if any AC is skipped, if a test only exists to pad coverage, if benchmark numbers are unverified, or if bilingual reports drift out of sync.
 
+![Report header with verdict, risk and totals](docs/images/report-header.png)
+
+![Before/after 3D building of an authorization change](docs/images/before-after-building.png)
+
+Full sample reports are in [`samples/PR-512`](samples/PR-512): download an `.html` file and open it in a browser.
+
 ## Key Features
 
 - **Spec & AC Traceability:** Extracts `AC-n`, `BR-n`, and linked doc rules (`D-n`) from Jira, Azure DevOps work items, or local ticket files, and verifies every item maps to code and a proving test.
@@ -88,7 +94,8 @@ pr-spec-review/
 │   ├── nuget.config              # Public NuGet feed only
 │   ├── PrReport/                 # .NET 10 CLI: JSON validator, parity checker & HTML renderer
 │   └── PrReport.Tests/           # xUnit test suite for PrReport
-└── samples/PR-512/               # Sample review and re-review (vi/en) with ticket and evidence
+├── samples/PR-512/               # Sample review and re-review (vi/en) with ticket and evidence
+└── docs/images/                  # Screenshots used in this README
 ```
 
 ## Developing `PrReport`
