@@ -1,0 +1,936 @@
+{
+  "lang": "vi",
+  "generated_at": "2026-12-19 10:15",
+  "stack": [
+    "dotnet"
+  ],
+  "pr": {
+    "number": 512,
+    "title": "feat(auth): phân quyền RBAC theo tầng chức năng và phòng ban",
+    "url": "https://github.com/org/sample-api/pull/512",
+    "author": "dev-b",
+    "base": "dev",
+    "head": "feat/PROJ-210-rbac",
+    "head_sha": "9f8e7d6c5b",
+    "host": "github",
+    "repo_url": "https://github.com/org/sample-api",
+    "files": 21,
+    "additions": 431,
+    "deletions": 47
+  },
+  "ticket": {
+    "key": "PROJ-210"
+  },
+  "docs": [
+    "AUTH-01 §4"
+  ],
+  "verdict": "changes",
+  "verdict_reason": "RBAC đúng hướng spec, nhưng còn 2 blocker: cache quyền không xoá khi đổi role (AC-4), và user hiện có chưa được gán role nên ngay sau deploy sẽ bị 403 toàn bộ. Endpoint export phiếu giao hàng chưa gắn policy, và Sonar gate chỉ đạt vì thư mục chứa cache bị loại khỏi coverage.",
+  "risk": "high",
+  "re_review": {
+    "previous_sha": "4c3b2a1d0e",
+    "resolved": [
+      "F-4"
+    ],
+    "still_open": [
+      "F-1",
+      "F-2",
+      "F-3"
+    ],
+    "new": [
+      "F-5",
+      "F-6",
+      "F-7",
+      "F-8",
+      "F-9",
+      "F-10"
+    ],
+    "note": "Commit mới đã sửa lỗi trả exception message trong response 500 (F-4) và thêm test cho AC-2. Lỗi cache, seed role và lọc nhiều tenant vẫn còn; lần này có thêm review chất lượng unit test, mutation check và kiểm tra toàn bộ endpoint nên phát hiện thêm 6 vấn đề.",
+    "previous_report": "4c3b2a1.vi.html"
+  },
+  "spec_items": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "BR-1"
+  ],
+  "spec_summary": {
+    "goal": "Trước đây hệ thống chỉ kiểm tra người dùng đã đăng nhập. PR này thêm phân quyền theo vai trò: mỗi API kiểm tra quyền cụ thể (permission) và chỉ trả dữ liệu của các tenant/phòng ban được giao cho người dùng. Role Admin có mọi quyền.",
+    "scope": [
+      "Bảng Role, Permission, RolePermission, UserRole (Liquibase)",
+      "Policy theo permission cho các endpoint đơn hàng và phiếu giao hàng",
+      "Lọc dữ liệu theo các tenant của người dùng"
+    ],
+    "out_of_scope": [
+      "Màn hình quản trị role",
+      "Phân quyền cho API bên ngoài"
+    ]
+  },
+  "spec_gaps": [
+    "Ticket và AUTH-01 §4 chỉ mô tả user mới; không nói user hiện có nhận role nào khi bật RBAC. Cần PO chốt role mặc định (liên quan F-2)."
+  ],
+  "traceability": [
+    {
+      "id": "AC-1",
+      "requirement": "Không có permission → 403",
+      "code": "`src/Api/Auth/PermissionAuthorizationHandler.cs:28`",
+      "test": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+      "status": "done",
+      "note": "Test chứng minh được AC; mutation check xác nhận."
+    },
+    {
+      "id": "AC-2",
+      "requirement": "Chỉ thấy đơn hàng của tenant được giao",
+      "code": "`src/Application/Orders/OrderQueries.cs:44`",
+      "test": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+      "status": "done",
+      "note": "Có test cho dữ liệu KHÔNG được xuất hiện; mutation check xác nhận."
+    },
+    {
+      "id": "AC-3",
+      "requirement": "User được giao nhiều tenant thấy dữ liệu của tất cả các tenant đó",
+      "code": "`src/Application/Orders/OrderQueries.cs:48`",
+      "test": "`OrderQueryTests.Returns_requests_of_user_tenants`",
+      "status": "partial",
+      "note": "Dùng `FindFirst(\"tenant_id\")` nên chỉ lấy tenant đầu tiên; test hiện có chỉ dùng user 1 tenant nên không bắt được (F-3)."
+    },
+    {
+      "id": "AC-4",
+      "requirement": "Đổi role có hiệu lực ngay",
+      "code": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "test": "—",
+      "status": "contradicts",
+      "note": "Cache giữ quyền 30 phút và không bị xoá khi đổi role (F-1)."
+    },
+    {
+      "id": "BR-1",
+      "requirement": "Role Admin có mọi permission",
+      "code": "`src/Application/Auth/PermissionService.cs:35`",
+      "test": "`AdminPermissionTests.Admin_can_approve_order`",
+      "status": "partial",
+      "note": "Test vẫn pass khi bỏ luật Admin vì user test được seed sẵn `Orders.Approve` (F-7)."
+    }
+  ],
+  "out_of_scope_changes": [
+    "Nâng `Swashbuckle.AspNetCore` 6.5 → 6.9 trong `src/Api/Api.csproj` (không liên quan ticket)"
+  ],
+  "test_quality": {
+    "ci": {
+      "status": "passed",
+      "url": "https://github.com/org/sample-api/actions/runs/123456789",
+      "summary": "2/2 check đạt (build, unit-test)."
+    },
+    "sonar": {
+      "gate": "passed",
+      "new_coverage": "84.1%",
+      "url": "https://sonarcloud.io/summary/new_code?id=org_sample-api&pullRequest=512",
+      "summary": "0 bug mới, 2 code smell mới. Gate chỉ đạt vì thư mục `Infrastructure/Auth` bị loại khỏi coverage (F-9)."
+    },
+    "diff": {
+      "added": 4,
+      "modified": 2,
+      "deleted": 0,
+      "skipped": 1
+    },
+    "tests": [
+      {
+        "name": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+        "items": [
+          "AC-1"
+        ],
+        "verdict": "proves",
+        "smells": [],
+        "evidence": "`tests/UnitTests/Auth/PermissionAuthorizationTests.cs:22`",
+        "note": "Expected 403 lấy từ AC-1; mutation check xác nhận."
+      },
+      {
+        "name": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+        "items": [
+          "AC-2"
+        ],
+        "verdict": "proves",
+        "smells": [],
+        "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:58`",
+        "note": "Seed 2 tenant, assert không có dòng nào của Tenant B."
+      },
+      {
+        "name": "`OrderQueryTests.Returns_requests_of_user_tenants`",
+        "items": [
+          "AC-3"
+        ],
+        "verdict": "weak",
+        "smells": [
+          "happy_path_only"
+        ],
+        "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:31`",
+        "finding": "F-3",
+        "note": "Mô tả PR nói test này cho AC-3, nhưng user test chỉ có 1 claim `tenant_id` nên lỗi `FindFirst` không lộ ra."
+      },
+      {
+        "name": "`AdminPermissionTests.Admin_can_approve_order`",
+        "items": [
+          "BR-1"
+        ],
+        "verdict": "useless",
+        "smells": [
+          "wrong_target"
+        ],
+        "evidence": "`tests/UnitTests/Auth/AdminPermissionTests.cs:15`",
+        "finding": "F-7",
+        "note": "User test được seed sẵn `Orders.Approve`, nên test pass dù có luật Admin hay không (mutation check: survived)."
+      },
+      {
+        "name": "`PermissionServiceTests.Returns_permissions_from_repository`",
+        "items": [],
+        "verdict": "useless",
+        "smells": [
+          "mock_only"
+        ],
+        "evidence": "`tests/UnitTests/Auth/PermissionServiceTests.cs:19`",
+        "finding": "F-10",
+        "note": "Mock repository trả danh sách X rồi assert kết quả bằng X; không kiểm cách tính quyền từ role."
+      },
+      {
+        "name": "`RoleDtoTests.Properties_roundtrip`",
+        "items": [],
+        "verdict": "useless",
+        "smells": [
+          "trivial"
+        ],
+        "evidence": "`tests/UnitTests/Auth/RoleDtoTests.cs:8`",
+        "finding": "F-10",
+        "note": "Gán rồi đọc lại property của DTO."
+      }
+    ],
+    "bypasses": [
+      {
+        "kind": "exclusion",
+        "location": "`.github/workflows/ci.yml:41`",
+        "change": "Thêm `/d:sonar.coverage.exclusions=\"**/Infrastructure/Auth/**\"` vào bước `dotnet sonarscanner begin`",
+        "justified": false,
+        "finding": "F-9",
+        "note": "Đúng thư mục chứa `PermissionCache` (AC-4), phần chưa có test nào."
+      },
+      {
+        "kind": "skipped_test",
+        "location": "`tests/UnitTests/Auth/LegacyAuthTests.cs:12`",
+        "change": "`[Fact(Skip = \"Replaced by RBAC\")]`",
+        "justified": true,
+        "note": "Hành vi cũ (ai đăng nhập cũng xem được) bị AC-1 thay thế; nên xoá hẳn thay vì Skip."
+      }
+    ],
+    "mutation_checks": [
+      {
+        "item": "AC-1",
+        "change": "Luôn gọi `context.Succeed(requirement)` tại `src/Api/Auth/PermissionAuthorizationHandler.cs:28`",
+        "test": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+        "result": "killed",
+        "evidence": "evidence/9f8e7d6/mutation-AC-1.log"
+      },
+      {
+        "item": "AC-2",
+        "change": "Bỏ `.Where(r => tenantIds.Contains(r.TenantId))` tại `src/Application/Orders/OrderQueries.cs:44`",
+        "test": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+        "result": "killed",
+        "evidence": "evidence/9f8e7d6/mutation-AC-2.log"
+      },
+      {
+        "item": "BR-1",
+        "change": "Bỏ nhánh `if (roles.Contains(Role.Admin))` tại `src/Application/Auth/PermissionService.cs:35`",
+        "test": "`AdminPermissionTests.Admin_can_approve_order`",
+        "result": "survived",
+        "evidence": "evidence/9f8e7d6/mutation-BR-1.log"
+      }
+    ],
+    "note": "Đã đọc toàn bộ 4 test mới và 2 test sửa; test có nhiều dòng `[InlineData]` được tính là một. Không chạy lại build hay bộ test: CI đã chạy."
+  },
+  "flow": {
+    "description": "Request đi qua JwtBearer (xác thực), sau đó AuthorizationMiddleware gọi `PermissionAuthorizationHandler`; handler lấy quyền từ `IPermissionService` (có cache) và so với policy của endpoint. Nếu qua, handler nghiệp vụ lọc dữ liệu theo tenant của user qua `ApplyTenantScope`.",
+    "analogy": {
+      "title": "Bảo vệ toà nhà văn phòng công ty",
+      "summary": "Trước PR, bảo vệ chỉ kiểm tra thẻ nhân viên ở cổng: ai có thẻ là đi được mọi tầng. Sau PR, mỗi tầng có bảo vệ riêng kiểm tra giấy phép làm việc của đúng tầng và phòng ban đó.",
+      "before": {
+        "caption": "Có thẻ ID là vào được mọi tầng, mọi phòng.",
+        "end_text": "Vào thẳng phòng Kế toán dù chỉ là nhân viên bán hàng",
+        "floors": [
+          {
+            "label": "Cổng chính",
+            "gates": [
+              {
+                "label": "Kiểm tra thẻ ID",
+                "state": "existing",
+                "result": "có thẻ → qua"
+              }
+            ]
+          },
+          {
+            "label": "Tầng 1 · Đơn hàng",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ]
+          },
+          {
+            "label": "Tầng 2 · Giao hàng",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ]
+          },
+          {
+            "label": "Tầng 3 · Kế toán",
+            "rooms": [
+              "Thanh toán"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "caption": "Thẻ ID chỉ để vào cổng; mỗi tầng kiểm tra giấy phép theo tầng và phòng ban.",
+        "end_text": "Nhân viên bán hàng Tenant A bị chặn ở tầng Kế toán (403)",
+        "floors": [
+          {
+            "label": "Cổng chính",
+            "gates": [
+              {
+                "label": "Kiểm tra thẻ ID",
+                "state": "existing",
+                "result": "có thẻ → qua"
+              }
+            ]
+          },
+          {
+            "label": "Tầng 1 · Đơn hàng",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ],
+            "gates": [
+              {
+                "label": "Giấy phép Đơn hàng",
+                "state": "new",
+                "result": "có → qua"
+              },
+              {
+                "label": "Đúng tenant?",
+                "state": "new",
+                "result": "Tenant A → chỉ vào phòng A"
+              }
+            ]
+          },
+          {
+            "label": "Tầng 2 · Giao hàng",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ],
+            "gates": [
+              {
+                "label": "Giấy phép Giao hàng",
+                "state": "new",
+                "result": "chỉ xem"
+              }
+            ]
+          },
+          {
+            "label": "Tầng 3 · Kế toán",
+            "rooms": [
+              "Thanh toán"
+            ],
+            "gates": [
+              {
+                "label": "Giấy phép Kế toán",
+                "state": "new",
+                "result": "không có → chặn",
+                "blocked": true
+              }
+            ]
+          }
+        ]
+      },
+      "mapping": [
+        {
+          "real": "Thẻ nhân viên (ID)",
+          "code": "JWT access token",
+          "state": "existing"
+        },
+        {
+          "real": "Bảo vệ cổng chính",
+          "code": "`UseAuthentication()` + JwtBearer",
+          "state": "existing"
+        },
+        {
+          "real": "Giấy phép làm việc theo tầng",
+          "code": "Permission, ví dụ `Orders.Approve`, gắn qua `[Authorize(Policy = ...)]`",
+          "state": "new"
+        },
+        {
+          "real": "Bảo vệ ở mỗi tầng",
+          "code": "`PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>`",
+          "state": "new"
+        },
+        {
+          "real": "Phòng của từng tenant",
+          "code": "`ApplyTenantScope()` lọc theo claim `tenant_id` lấy từ principal",
+          "state": "new"
+        },
+        {
+          "real": "Sổ đăng ký giấy phép ở phòng nhân sự",
+          "code": "Bảng `UserRole`, `RolePermission` + `PermissionCache`",
+          "state": "new"
+        },
+        {
+          "real": "Bị mời ra khỏi tầng",
+          "code": "HTTP 403 Forbidden",
+          "state": "new"
+        }
+      ]
+    },
+    "components": [
+      {
+        "name": "`PermissionRequirement`",
+        "layer": "API",
+        "role": "Requirement của policy",
+        "change": "new"
+      },
+      {
+        "name": "`PermissionAuthorizationHandler`",
+        "layer": "API",
+        "role": "Kiểm tra permission của user",
+        "change": "new"
+      },
+      {
+        "name": "`ShipmentsController`",
+        "layer": "API",
+        "role": "Gắn policy cho các action",
+        "change": "modified"
+      },
+      {
+        "name": "`IPermissionService`",
+        "layer": "Application",
+        "role": "Lấy danh sách quyền của user",
+        "change": "new"
+      },
+      {
+        "name": "`PermissionService`",
+        "layer": "Application",
+        "role": "Tính quyền từ role; Admin có mọi quyền",
+        "change": "new"
+      },
+      {
+        "name": "`OrderQueries`",
+        "layer": "Application",
+        "role": "Lọc đơn hàng theo tenant của user",
+        "change": "modified"
+      },
+      {
+        "name": "`PermissionCache`",
+        "layer": "Infrastructure",
+        "role": "Cache quyền theo user (30 phút)",
+        "change": "new"
+      }
+    ],
+    "sequence": "sequenceDiagram\n  participant Client\n  participant Jwt as JwtBearer\n  participant AuthZ as PermissionAuthorizationHandler\n  participant Svc as PermissionService\n  participant Cache as PermissionCache\n  participant H as GetOrdersHandler\n  participant Q as OrderQueries\n  Client->>Jwt: GET /orders\n  Jwt->>AuthZ: principal hợp lệ\n  AuthZ->>Svc: GetPermissionsAsync(userId)\n  Svc->>Cache: TryGet(userId)\n  alt có permission\n    AuthZ->>H: cho qua\n    H->>Q: ApplyTenantScope(tenant_id)\n    H-->>Client: 200 (chỉ tenant của user)\n  else không có permission\n    AuthZ-->>Client: 403\n  end",
+    "class_diagram": "classDiagram\n  class IPermissionService{<<interface>>\n    +GetPermissionsAsync()}\n  class PermissionAuthorizationHandler\n  class PermissionRequirement\n  class PermissionService\n  class PermissionCache\n  PermissionAuthorizationHandler ..> IPermissionService\n  PermissionAuthorizationHandler ..> PermissionRequirement\n  IPermissionService <|.. PermissionService\n  PermissionService ..> PermissionCache"
+  },
+  "patterns": [
+    {
+      "name": "Policy-based authorization",
+      "where": "`PermissionAuthorizationHandler`",
+      "assessment": "ok",
+      "note": "Đúng cách ASP.NET Core khuyến nghị; giống `TenantAccessHandler` có sẵn trong repo."
+    },
+    {
+      "name": "Cache-aside",
+      "where": "`PermissionCache`",
+      "assessment": "warn",
+      "note": "Có đọc qua cache nhưng không có đường xoá khi dữ liệu nguồn đổi."
+    }
+  ],
+  "pattern_suggestions": [
+    {
+      "where": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "problem": "Không xoá cache khi UserRole/RolePermission thay đổi",
+      "pattern": "Domain event + handler xoá cache",
+      "why": "Đổi role có hiệu lực ngay; thêm một event và một handler nhỏ, đúng kiểu `OrderStatusChanged` repo đang dùng",
+      "timing": "now"
+    }
+  ],
+  "security": {
+    "note": "Liệt kê toàn bộ endpoint của 2 controller bị ảnh hưởng (OrdersController, ShipmentsController), kể cả action không có trong diff.",
+    "endpoints": [
+      {
+        "endpoint": "GET /api/orders",
+        "protection": "`[Authorize(Policy = \"Orders.View\")]`",
+        "scope": "Tenant lấy từ principal, nhưng chỉ tenant đầu tiên",
+        "status": "warn",
+        "evidence": "`src/Application/Orders/OrderQueries.cs:48`"
+      },
+      {
+        "endpoint": "POST /api/orders/{id}/approve",
+        "protection": "`[Authorize(Policy = \"Orders.Approve\")]`",
+        "scope": "Kiểm tra `request.TenantId` thuộc tenant của user trước khi duyệt",
+        "status": "pass",
+        "evidence": "`src/Api/Controllers/OrdersController.cs:61`"
+      },
+      {
+        "endpoint": "GET /api/shipments",
+        "protection": "`[Authorize(Policy = \"Shipments.View\")]`",
+        "scope": "Tenant lấy từ principal",
+        "status": "pass",
+        "evidence": "`src/Api/Controllers/ShipmentsController.cs:24`"
+      },
+      {
+        "endpoint": "GET /api/shipments/export",
+        "protection": "Chỉ `[Authorize]` (đăng nhập là đủ)",
+        "scope": "Không lọc tenant",
+        "status": "fail",
+        "evidence": "`src/Api/Controllers/ShipmentsController.cs:88`"
+      }
+    ]
+  },
+  "deploy": {
+    "note": "Hiện chưa deploy an toàn được: thiếu bước 2.",
+    "steps": [
+      "Chạy Liquibase `rbac-001-tables` và `rbac-002-tenant-scope` trước khi deploy API.",
+      "Gán role cho user hiện có: CHƯA có changeset (F-2). Nếu deploy như hiện tại, mọi user hiện có nhận 403.",
+      "Nếu cần khác mặc định 30 phút, đặt `PermissionCache:TtlMinutes` ở từng môi trường.",
+      "Deploy API. Frontend không cần đổi vì lỗi 403 đã được xử lý chung."
+    ],
+    "rollback": "Deploy lại image trước. Các bảng RBAC chỉ thêm mới và bản cũ không đọc tới, nên để nguyên, không cần rollback DB. Không có dữ liệu nào bị ghi đè."
+  },
+  "performance": {
+    "method_note": "So base và PR trên cùng máy, build Release, cùng dữ liệu seed. Micro đo bằng BenchmarkDotNet có MemoryDiagnoser; API chạy thật trên local bằng k6 (50 người dùng ảo, 60 giây sau 15 giây khởi động, 3 lần mỗi bên), GC đo bằng dotnet-counters trong lúc chạy tải.",
+    "environment": "MacBook Pro M2, .NET 8 Release, PostgreSQL 16 local, seed 20k order / 2 tenant",
+    "benchmarks": [
+      {
+        "scenario": "`PermissionAuthorizationHandler.HandleRequirementAsync` (cache hit)",
+        "level": "micro",
+        "tool": "BenchmarkDotNet",
+        "method": "[MemoryDiagnoser], 15 iteration",
+        "runs": 1,
+        "noise_pct": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/bdn-PermissionCheckBench.json"
+        ],
+        "metrics": [
+          {
+            "name": "Mean",
+            "base": "—",
+            "head": "1.9 µs",
+            "delta": "mới"
+          },
+          {
+            "name": "Allocated / op",
+            "base": "—",
+            "head": "1.2 KB",
+            "delta": "mới"
+          },
+          {
+            "name": "Gen0 / 1k op",
+            "base": "—",
+            "head": "0.31",
+            "delta": "mới"
+          }
+        ],
+        "note": "Hàm mới nên không có base. Mỗi lần kiểm tra tạo `HashSet` mới từ danh sách quyền (1.2 KB/lần); có thể cache sẵn theo user (F-8)."
+      },
+      {
+        "scenario": "GET /api/orders?page=1 (user Tenant A)",
+        "level": "api",
+        "tool": "k6 + dotnet-counters",
+        "method": "50 VU × 60 s sau 15 s khởi động; dotnet-counters System.Runtime",
+        "runs": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/k6-base.json",
+          "evidence/9f8e7d6/k6-head.json",
+          "evidence/9f8e7d6/counters-base.csv",
+          "evidence/9f8e7d6/counters-head.csv"
+        ],
+        "metrics": [
+          {
+            "name": "p50",
+            "base": "18 ms",
+            "head": "21 ms",
+            "delta": "+17%",
+            "verdict": "worse"
+          },
+          {
+            "name": "p95",
+            "base": "41 ms",
+            "head": "72 ms",
+            "delta": "+76%",
+            "verdict": "worse"
+          },
+          {
+            "name": "Throughput",
+            "base": "1,980 req/s",
+            "head": "1,610 req/s",
+            "delta": "−19%",
+            "verdict": "worse"
+          },
+          {
+            "name": "% time in GC",
+            "base": "2.1%",
+            "head": "4.8%",
+            "delta": "+2.7 điểm",
+            "verdict": "worse"
+          },
+          {
+            "name": "Gen2 GC",
+            "base": "0",
+            "head": "3",
+            "delta": "+3",
+            "verdict": "worse"
+          },
+          {
+            "name": "Lỗi",
+            "base": "0%",
+            "head": "0%",
+            "delta": "0",
+            "verdict": "same"
+          }
+        ]
+      },
+      {
+        "scenario": "Query lọc order theo tenant",
+        "level": "db",
+        "tool": "PostgreSQL 16 · EXPLAIN (ANALYZE, BUFFERS)",
+        "runs": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/explain-base.txt",
+          "evidence/9f8e7d6/explain-head.txt"
+        ],
+        "metrics": [
+          {
+            "name": "Execution time",
+            "base": "3.2 ms",
+            "head": "9.8 ms",
+            "delta": "+206%",
+            "verdict": "worse"
+          },
+          {
+            "name": "Plan",
+            "base": "Index Scan",
+            "head": "Seq Scan trên Orders",
+            "delta": "",
+            "verdict": "worse"
+          }
+        ],
+        "note": "Thiếu index (TenantId, CreatedAt) (F-6)."
+      }
+    ],
+    "notes": [
+      "p95 tăng chủ yếu do Seq Scan và cấp phát ở handler quyền; GC Gen2 xuất hiện khi cache nạp danh sách quyền lớn."
+    ],
+    "suggested": [
+      "Đo lại API và query sau khi thêm index (TenantId, CreatedAt)",
+      "Đo lại micro benchmark sau khi cache sẵn tập quyền theo user"
+    ]
+  },
+  "checklists": [
+    {
+      "kind": "convention",
+      "items": [
+        {
+          "check": "Lỗi nghiệp vụ trả `Result<T>`, không ném exception",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/PermissionService.cs:30`"
+        },
+        {
+          "check": "Async có `CancellationToken` truyền tới cuối",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/IPermissionService.cs:7`"
+        },
+        {
+          "check": "Log dùng message template",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:52`"
+        },
+        {
+          "check": "Tên policy dùng hằng, không viết tay",
+          "status": "warn",
+          "evidence": "`src/Api/Controllers/ShipmentsController.cs:24`"
+        }
+      ]
+    },
+    {
+      "kind": "breaking",
+      "items": [
+        {
+          "check": "Endpoint cũ yêu cầu quyền mới: user chưa có role sẽ nhận 403",
+          "status": "fail",
+          "evidence": "Phụ thuộc seed role cho user hiện có (F-2)"
+        },
+        {
+          "check": "Không đổi route, DTO hay dạng lỗi",
+          "status": "pass",
+          "evidence": "Diff controller chỉ thêm attribute"
+        },
+        {
+          "check": "Migration chỉ thêm bảng và có rollback",
+          "status": "pass",
+          "evidence": "`db/changelog/rbac-001-tables.xml:1`"
+        }
+      ]
+    },
+    {
+      "kind": "hidden_bugs",
+      "items": [
+        {
+          "check": "Claim có nhiều giá trị (`tenant_id`) được đọc đủ",
+          "status": "fail",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:48`"
+        },
+        {
+          "check": "Cache được xoá khi dữ liệu nguồn đổi",
+          "status": "fail",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:22`"
+        },
+        {
+          "check": "Cache key có userId",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:30`"
+        },
+        {
+          "check": "Không dùng `DateTime.Now` trong logic",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:35`"
+        }
+      ]
+    },
+    {
+      "kind": "tests",
+      "items": [
+        {
+          "check": "Filter có test cho dữ liệu KHÔNG được xuất hiện",
+          "status": "pass",
+          "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:58`"
+        },
+        {
+          "check": "Có test cho user nhiều tenant (AC-3)",
+          "status": "fail",
+          "evidence": "Không có"
+        },
+        {
+          "check": "Có test đổi role → quyền đổi ngay (AC-4)",
+          "status": "fail",
+          "evidence": "Không có"
+        },
+        {
+          "check": "Test BR-1 fail khi bỏ luật Admin",
+          "status": "fail",
+          "evidence": "`tests/UnitTests/Auth/AdminPermissionTests.cs:15`"
+        },
+        {
+          "check": "Không có exclusion coverage mới không có lý do",
+          "status": "fail",
+          "evidence": "`.github/workflows/ci.yml:41`"
+        },
+        {
+          "check": "Không có test chỉ để tăng coverage (DTO, chỉ kiểm mock)",
+          "status": "fail",
+          "evidence": "`tests/UnitTests/Auth/RoleDtoTests.cs:8`"
+        }
+      ]
+    },
+    {
+      "kind": "solid",
+      "items": [
+        {
+          "check": "D: handler không phụ thuộc `DbContext`",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:14`"
+        },
+        {
+          "check": "S: `PermissionService` chỉ tính quyền, không lo cache hay log",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/PermissionService.cs:12`"
+        }
+      ]
+    },
+    {
+      "kind": "security",
+      "items": [
+        {
+          "check": "Mặc định từ chối: có FallbackPolicy cho endpoint không khai báo policy",
+          "status": "fail",
+          "evidence": "`src/Api/Program.cs:57`"
+        },
+        {
+          "check": "IDOR: id trong route được kiểm tra tenant trước khi đọc/ghi",
+          "status": "pass",
+          "evidence": "`src/Api/Controllers/OrdersController.cs:61`"
+        },
+        {
+          "check": "Tenant lấy từ principal, không từ query string",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:44`"
+        },
+        {
+          "check": "Leo quyền: PR không thêm API ghi `UserRole`",
+          "status": "pass",
+          "evidence": "Diff không có endpoint ghi `UserRole`"
+        },
+        {
+          "check": "Không log token hay danh sách quyền",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:52`"
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "items": [
+        {
+          "check": "Migration chạy trước API",
+          "status": "pass",
+          "evidence": "`db/changelog/db.changelog-master.xml:41`"
+        },
+        {
+          "check": "Dữ liệu cho user hiện có (seed/backfill role)",
+          "status": "fail",
+          "evidence": "Không có changeset seed `UserRole`"
+        },
+        {
+          "check": "Bản cũ và mới chạy song song khi rolling deploy",
+          "status": "pass",
+          "evidence": "Bản cũ không đọc bảng mới"
+        },
+        {
+          "check": "Cấu hình mới có giá trị mặc định",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCacheOptions.cs:8`"
+        }
+      ]
+    },
+    {
+      "kind": "performance",
+      "items": [
+        {
+          "check": "Không có N+1",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:40-52`"
+        },
+        {
+          "check": "Cột lọc mới có index",
+          "status": "fail",
+          "evidence": "`db/changelog/rbac-002-tenant-scope.xml:12`"
+        },
+        {
+          "check": "Đọc dữ liệu với `AsNoTracking`",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:41`"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "blocker",
+      "category": "Spec",
+      "location": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "issue": "Đổi role không xoá cache; quyền cũ còn hiệu lực tới 30 phút (ngược AC-4).",
+      "fix": "Phát event khi `UserRole`/`RolePermission` đổi và xoá cache theo userId trong handler.",
+      "confidence": 95,
+      "source": "pr-spec-review",
+      "comment": "AC-4 yêu cầu đổi role có hiệu lực ngay, nhưng PermissionCache (src/Infrastructure/Auth/PermissionCache.cs:22) giữ quyền 30 phút và không bị xoá khi role thay đổi. Bạn có thể phát event khi UserRole/RolePermission đổi và xoá cache theo userId trong handler không? Kèm một test: đổi role rồi gọi lại endpoint phải ra kết quả mới."
+    },
+    {
+      "id": "F-2",
+      "severity": "blocker",
+      "category": "Deploy",
+      "location": "`db/changelog/rbac-001-tables.xml:1`",
+      "issue": "User hiện có chưa có dòng `UserRole` nào; ngay sau deploy mọi request của họ tới endpoint có policy trả 403.",
+      "fix": "Thêm changeset gán role mặc định cho user hiện có (PO chốt role nào), chạy trước khi deploy API.",
+      "confidence": 90,
+      "source": "pr-spec-review",
+      "comment": "Sau khi deploy, user hiện có chưa có dòng nào trong UserRole nên mọi endpoint vừa gắn policy sẽ trả 403 cho họ. Mình đề xuất thêm một changeset Liquibase gán role mặc định cho user hiện có (cần PO chốt role nào), chạy trước khi deploy API."
+    },
+    {
+      "id": "F-3",
+      "severity": "major",
+      "category": "Bug",
+      "location": "`src/Application/Orders/OrderQueries.cs:48`",
+      "issue": "`User.FindFirst(\"tenant_id\")` chỉ lấy tenant đầu tiên; user được giao nhiều tenant chỉ thấy dữ liệu của 1 tenant (AC-3 mới đạt một phần).",
+      "fix": "Dùng `FindAll(\"tenant_id\")`, lọc theo danh sách tenant; thêm test cho user có 2 tenant.",
+      "confidence": 92,
+      "source": "pr-spec-review",
+      "comment": "Ở OrderQueries.cs:48, FindFirst(\"tenant_id\") chỉ trả về claim đầu tiên, nên user được giao nhiều tenant sẽ chỉ thấy đơn hàng của một tenant (AC-3). Bạn đổi sang FindAll và lọc theo danh sách tenant, kèm test cho user có 2 tenant nhé."
+    },
+    {
+      "id": "F-5",
+      "severity": "major",
+      "category": "Security",
+      "location": "`src/Api/Controllers/ShipmentsController.cs:88`",
+      "issue": "`GET /api/shipments/export` chỉ có `[Authorize]`, không có policy và không lọc tenant: ai đăng nhập cũng xuất được phiếu giao hàng của mọi tenant. Không có FallbackPolicy để chặn mặc định.",
+      "fix": "Gắn `[Authorize(Policy = Permissions.Shipments.Export)]`, lọc tenant như GET danh sách; đặt FallbackPolicy trong `Program.cs`.",
+      "confidence": 93,
+      "source": "pr-spec-review",
+      "comment": "Action Export trong ShipmentsController.cs:88 không nằm trong diff nên chưa được gắn policy: hiện ai đăng nhập cũng xuất được phiếu giao hàng của mọi tenant. Bạn gắn policy Shipments.Export và lọc tenant giống GET danh sách, đồng thời đặt FallbackPolicy trong Program.cs để endpoint quên khai báo bị chặn mặc định nhé."
+    },
+    {
+      "id": "F-6",
+      "severity": "major",
+      "category": "Performance",
+      "location": "`db/changelog/rbac-002-tenant-scope.xml:12`",
+      "issue": "Thiếu index cho lọc theo tenant; query chuyển sang Seq Scan (3.2 → 9.8 ms), p95 của endpoint tăng 76%.",
+      "fix": "Thêm index (TenantId, CreatedAt) trong `rbac-002`.",
+      "confidence": 90,
+      "source": "pr-spec-review",
+      "comment": "Đo trên local với 20k đơn hàng, query lọc tenant chuyển từ Index Scan sang Seq Scan (3.2 → 9.8 ms) và p95 của GET /api/orders tăng 76%. Bạn thêm index (TenantId, CreatedAt) trong changeset rbac-002 giúp mình nhé; số đo gốc nằm trong report."
+    },
+    {
+      "id": "F-7",
+      "severity": "major",
+      "category": "Test",
+      "location": "`tests/UnitTests/Auth/AdminPermissionTests.cs:15`",
+      "issue": "Test của BR-1 vẫn pass khi bỏ luật Admin, vì user test được seed sẵn `Orders.Approve`: test không chứng minh được luật.",
+      "fix": "Dùng user chỉ có role Admin, không có permission nào khác.",
+      "confidence": 95,
+      "source": "pr-spec-review",
+      "comment": "Mình thử bỏ nhánh Admin trong PermissionService.cs:35 thì Admin_can_approve_order vẫn pass, vì user test được seed sẵn quyền Orders.Approve. Bạn đổi test sang user chỉ có role Admin để test thật sự kiểm BR-1 nhé."
+    },
+    {
+      "id": "F-8",
+      "severity": "minor",
+      "category": "Performance",
+      "location": "`src/Api/Auth/PermissionAuthorizationHandler.cs:31`",
+      "issue": "Mỗi lần kiểm tra tạo `HashSet` mới từ danh sách quyền (1.2 KB/lần).",
+      "fix": "Cache sẵn `FrozenSet<string>` theo user trong `PermissionCache`.",
+      "confidence": 85,
+      "source": "pr-spec-review"
+    },
+    {
+      "id": "F-9",
+      "severity": "major",
+      "category": "Test",
+      "location": "`.github/workflows/ci.yml:41`",
+      "issue": "PR thêm `**/Infrastructure/Auth/**` vào `sonar.coverage.exclusions`: đúng thư mục chứa `PermissionCache` (AC-4), phần chưa có test. Sonar gate đạt nhờ loại phần này ra.",
+      "fix": "Bỏ exclusion; thêm test cho `PermissionCache`, gồm case đổi role thì cache bị xoá.",
+      "confidence": 95,
+      "source": "pr-spec-review",
+      "comment": "Ở ci.yml:41, PR thêm Infrastructure/Auth vào sonar.coverage.exclusions, mà đây là thư mục chứa PermissionCache chưa có test. Bạn có thể bỏ exclusion này và thêm test cho cache (nhất là case đổi role thì cache phải xoá, AC-4) không?"
+    },
+    {
+      "id": "F-10",
+      "severity": "minor",
+      "category": "Test",
+      "location": "`tests/UnitTests/Auth/RoleDtoTests.cs:8`",
+      "issue": "`RoleDtoTests.Properties_roundtrip` và `PermissionServiceTests.Returns_permissions_from_repository` không kiểm logic nào (DTO; chỉ trả lại dữ liệu của mock): chỉ làm tăng coverage.",
+      "fix": "Xoá 2 test này, hoặc thay bằng test tính quyền từ role với dữ liệu thật trong ticket.",
+      "confidence": 90,
+      "source": "pr-spec-review"
+    }
+  ],
+  "human_must_check": [
+    "`src/Application/Orders/OrderQueries.cs:40-52`: tenant phải lấy từ principal (tất cả claim `tenant_id`), không từ query string",
+    "`src/Api/Controllers/ShipmentsController.cs`: soát hết các action, nhất là những action không có trong diff",
+    "`db/changelog/rbac-001-tables.xml`: thứ tự changeset và kế hoạch gán role cho user hiện có"
+  ]
+}

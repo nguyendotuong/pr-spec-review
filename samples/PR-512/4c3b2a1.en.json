@@ -1,0 +1,819 @@
+{
+  "lang": "en",
+  "generated_at": "2026-12-17 16:40",
+  "stack": [
+    "dotnet"
+  ],
+  "pr": {
+    "number": 512,
+    "title": "feat(auth): RBAC authorization by functional floor and department",
+    "url": "https://github.com/org/sample-api/pull/512",
+    "author": "dev-b",
+    "base": "dev",
+    "head": "feat/PROJ-210-rbac",
+    "head_sha": "4c3b2a1d0e",
+    "host": "github",
+    "repo_url": "https://github.com/org/sample-api",
+    "files": 21,
+    "additions": 431,
+    "deletions": 47
+  },
+  "ticket": {
+    "key": "PROJ-210"
+  },
+  "docs": [
+    "AUTH-01 §4"
+  ],
+  "verdict": "changes",
+  "verdict_reason": "RBAC follows the spec, but two blockers remain: the permission cache is not cleared when a role changes (AC-4), and existing users have no role yet, so right after deployment every one of them gets 403. The shipment export endpoint has no policy, and the Sonar gate passes only because the cache folder is excluded from coverage.",
+  "risk": "high",
+  "spec_items": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "BR-1"
+  ],
+  "spec_summary": {
+    "goal": "Until now the system only checked that the user is signed in. This PR adds role-based authorization: each API checks a specific permission and returns only data for the tenants and departments assigned to the user. The Admin role has every permission.",
+    "scope": [
+      "Tables Role, Permission, RolePermission, UserRole (Liquibase)",
+      "Permission policies on order and shipment endpoints",
+      "Data filtered by the user's tenants"
+    ],
+    "out_of_scope": [
+      "Role management screen",
+      "Authorization for the external API"
+    ]
+  },
+  "spec_gaps": [
+    "The ticket and AUTH-01 §4 only describe new users; neither says which role existing users get when RBAC is switched on. The PO needs to decide the default role (related to F-2)."
+  ],
+  "traceability": [
+    {
+      "id": "AC-1",
+      "requirement": "No permission → 403",
+      "code": "`src/Api/Auth/PermissionAuthorizationHandler.cs:28`",
+      "test": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+      "status": "done",
+      "note": "The test proves the AC; confirmed by the mutation check."
+    },
+    {
+      "id": "AC-2",
+      "requirement": "Only the assigned tenant's requests are visible",
+      "code": "`src/Application/Orders/OrderQueries.cs:44`",
+      "test": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+      "status": "done",
+      "note": "Has a test for data that must NOT appear; confirmed by the mutation check."
+    },
+    {
+      "id": "AC-3",
+      "requirement": "A user assigned to several tenants sees data from all of them",
+      "code": "`src/Application/Orders/OrderQueries.cs:48`",
+      "test": "`OrderQueryTests.Returns_requests_of_user_tenants`",
+      "status": "partial",
+      "note": "Uses `FindFirst(\"tenant_id\")`, so only the first tenant counts; the existing test uses a single-tenant user, so it cannot catch this (F-3)."
+    },
+    {
+      "id": "AC-4",
+      "requirement": "Role change takes effect immediately",
+      "code": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "test": "—",
+      "status": "contradicts",
+      "note": "The cache keeps permissions for 30 minutes and is not cleared on role change (F-1)."
+    },
+    {
+      "id": "BR-1",
+      "requirement": "The Admin role has every permission",
+      "code": "`src/Application/Auth/PermissionService.cs:35`",
+      "test": "`AdminPermissionTests.Admin_can_approve_order`",
+      "status": "partial",
+      "note": "The test still passes without the Admin rule, because the test user is seeded with `Orders.Approve` (F-7)."
+    }
+  ],
+  "out_of_scope_changes": [
+    "Upgrades `Swashbuckle.AspNetCore` 6.5 → 6.9 in `src/Api/Api.csproj` (not related to the ticket)"
+  ],
+  "test_quality": {
+    "ci": {
+      "status": "passed",
+      "url": "https://github.com/org/sample-api/actions/runs/123456789",
+      "summary": "2/2 checks passed (build, unit-test)."
+    },
+    "sonar": {
+      "gate": "passed",
+      "new_coverage": "84.1%",
+      "url": "https://sonarcloud.io/summary/new_code?id=org_sample-api&pullRequest=512",
+      "summary": "0 new bugs, 2 new code smells. The gate passes only because `Infrastructure/Auth` is excluded from coverage (F-9)."
+    },
+    "diff": {
+      "added": 3,
+      "modified": 1,
+      "deleted": 0,
+      "skipped": 1
+    },
+    "tests": [
+      {
+        "name": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+        "items": [
+          "AC-1"
+        ],
+        "verdict": "proves",
+        "smells": [],
+        "evidence": "`tests/UnitTests/Auth/PermissionAuthorizationTests.cs:22`",
+        "note": "Expected 403 comes from AC-1; confirmed by the mutation check."
+      },
+      {
+        "name": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+        "items": [
+          "AC-2"
+        ],
+        "verdict": "proves",
+        "smells": [],
+        "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:58`",
+        "note": "Seeds 2 tenants and asserts no row of Tenant B is returned."
+      },
+      {
+        "name": "`OrderQueryTests.Returns_requests_of_user_tenants`",
+        "items": [
+          "AC-3"
+        ],
+        "verdict": "weak",
+        "smells": [
+          "happy_path_only"
+        ],
+        "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:31`",
+        "finding": "F-3",
+        "note": "The PR description says this test covers AC-3, but the test user has a single `tenant_id` claim, so the `FindFirst` bug never shows."
+      }
+    ],
+    "bypasses": [
+      {
+        "kind": "skipped_test",
+        "location": "`tests/UnitTests/Auth/LegacyAuthTests.cs:12`",
+        "change": "`[Fact(Skip = \"Replaced by RBAC\")]`",
+        "justified": true,
+        "note": "The old behaviour (any signed-in user can read) is replaced by AC-1; deleting the test would be cleaner than skipping it."
+      }
+    ],
+    "mutation_checks": [
+      {
+        "item": "AC-1",
+        "change": "Always call `context.Succeed(requirement)` at `src/Api/Auth/PermissionAuthorizationHandler.cs:28`",
+        "test": "`PermissionAuthorizationTests.Returns_403_without_permission`",
+        "result": "killed",
+        "evidence": "evidence/9f8e7d6/mutation-AC-1.log"
+      },
+      {
+        "item": "AC-2",
+        "change": "Remove `.Where(r => tenantIds.Contains(r.TenantId))` at `src/Application/Orders/OrderQueries.cs:44`",
+        "test": "`OrderQueryTests.Does_not_return_other_tenant_requests`",
+        "result": "killed",
+        "evidence": "evidence/9f8e7d6/mutation-AC-2.log"
+      },
+      {
+        "item": "BR-1",
+        "change": "Remove the `if (roles.Contains(Role.Admin))` branch at `src/Application/Auth/PermissionService.cs:35`",
+        "test": "`AdminPermissionTests.Admin_can_approve_order`",
+        "result": "survived",
+        "evidence": "evidence/9f8e7d6/mutation-BR-1.log"
+      }
+    ],
+    "note": "All 4 new and 2 modified test methods were read; a test with several `[InlineData]` rows counts as one. Build and the test suite were not re-run: CI already ran them."
+  },
+  "flow": {
+    "description": "The request passes JwtBearer (authentication), then AuthorizationMiddleware calls `PermissionAuthorizationHandler`, which reads permissions from `IPermissionService` (cached) and compares them with the endpoint's policy. If allowed, the business handler filters data by the user's tenants through `ApplyTenantScope`.",
+    "analogy": {
+      "title": "Security in the company office building",
+      "summary": "Before the PR, the guard only checks the staff ID card at the main gate: anyone with a card can reach every floor. After the PR, each floor has its own guard who checks a work permit for that floor and department.",
+      "before": {
+        "caption": "An ID card gets you onto every floor and into every room.",
+        "end_text": "Walks straight into Accounting while only being a sales clerk",
+        "floors": [
+          {
+            "label": "Main gate",
+            "gates": [
+              {
+                "label": "ID card check",
+                "state": "existing",
+                "result": "has card → pass"
+              }
+            ]
+          },
+          {
+            "label": "Floor 1 · Orders",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ]
+          },
+          {
+            "label": "Floor 2 · Shipments",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ]
+          },
+          {
+            "label": "Floor 3 · Accounting",
+            "rooms": [
+              "Payments"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "caption": "The ID card only opens the main gate; each floor checks a permit for that floor and department.",
+        "end_text": "Tenant A sales clerk is stopped at Accounting (403)",
+        "floors": [
+          {
+            "label": "Main gate",
+            "gates": [
+              {
+                "label": "ID card check",
+                "state": "existing",
+                "result": "has card → pass"
+              }
+            ]
+          },
+          {
+            "label": "Floor 1 · Orders",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ],
+            "gates": [
+              {
+                "label": "Orders permit",
+                "state": "new",
+                "result": "has it → pass"
+              },
+              {
+                "label": "Right tenant?",
+                "state": "new",
+                "result": "Tenant A → room A only"
+              }
+            ]
+          },
+          {
+            "label": "Floor 2 · Shipments",
+            "rooms": [
+              "Tenant A",
+              "Tenant B"
+            ],
+            "gates": [
+              {
+                "label": "Shipment permit",
+                "state": "new",
+                "result": "read only"
+              }
+            ]
+          },
+          {
+            "label": "Floor 3 · Accounting",
+            "rooms": [
+              "Payments"
+            ],
+            "gates": [
+              {
+                "label": "Accounting permit",
+                "state": "new",
+                "result": "none → blocked",
+                "blocked": true
+              }
+            ]
+          }
+        ]
+      },
+      "mapping": [
+        {
+          "real": "Staff ID card",
+          "code": "JWT access token",
+          "state": "existing"
+        },
+        {
+          "real": "Guard at the main gate",
+          "code": "`UseAuthentication()` + JwtBearer",
+          "state": "existing"
+        },
+        {
+          "real": "Work permit per floor",
+          "code": "Permission, e.g. `Orders.Approve`, applied with `[Authorize(Policy = ...)]`",
+          "state": "new"
+        },
+        {
+          "real": "Guard on each floor",
+          "code": "`PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>`",
+          "state": "new"
+        },
+        {
+          "real": "Rooms for each tenant",
+          "code": "`ApplyTenantScope()` filters by the `tenant_id` claim from the principal",
+          "state": "new"
+        },
+        {
+          "real": "HR's permit register",
+          "code": "Tables `UserRole`, `RolePermission` + `PermissionCache`",
+          "state": "new"
+        },
+        {
+          "real": "Asked to leave the floor",
+          "code": "HTTP 403 Forbidden",
+          "state": "new"
+        }
+      ]
+    },
+    "components": [
+      {
+        "name": "`PermissionRequirement`",
+        "layer": "API",
+        "role": "Policy requirement",
+        "change": "new"
+      },
+      {
+        "name": "`PermissionAuthorizationHandler`",
+        "layer": "API",
+        "role": "Checks the user's permission",
+        "change": "new"
+      },
+      {
+        "name": "`ShipmentsController`",
+        "layer": "API",
+        "role": "Applies policies to its actions",
+        "change": "modified"
+      },
+      {
+        "name": "`IPermissionService`",
+        "layer": "Application",
+        "role": "Loads the user's permissions",
+        "change": "new"
+      },
+      {
+        "name": "`PermissionService`",
+        "layer": "Application",
+        "role": "Derives permissions from roles; Admin has all",
+        "change": "new"
+      },
+      {
+        "name": "`OrderQueries`",
+        "layer": "Application",
+        "role": "Filters requests by the user's tenants",
+        "change": "modified"
+      },
+      {
+        "name": "`PermissionCache`",
+        "layer": "Infrastructure",
+        "role": "Per-user permission cache (30 minutes)",
+        "change": "new"
+      }
+    ],
+    "sequence": "sequenceDiagram\n  participant Client\n  participant Jwt as JwtBearer\n  participant AuthZ as PermissionAuthorizationHandler\n  participant Svc as PermissionService\n  participant Cache as PermissionCache\n  participant H as GetOrdersHandler\n  participant Q as OrderQueries\n  Client->>Jwt: GET /orders\n  Jwt->>AuthZ: valid principal\n  AuthZ->>Svc: GetPermissionsAsync(userId)\n  Svc->>Cache: TryGet(userId)\n  alt has permission\n    AuthZ->>H: allow\n    H->>Q: ApplyTenantScope(tenant_id)\n    H-->>Client: 200 (user's tenants only)\n  else no permission\n    AuthZ-->>Client: 403\n  end",
+    "class_diagram": "classDiagram\n  class IPermissionService{<<interface>>\n    +GetPermissionsAsync()}\n  class PermissionAuthorizationHandler\n  class PermissionRequirement\n  class PermissionService\n  class PermissionCache\n  PermissionAuthorizationHandler ..> IPermissionService\n  PermissionAuthorizationHandler ..> PermissionRequirement\n  IPermissionService <|.. PermissionService\n  PermissionService ..> PermissionCache"
+  },
+  "patterns": [
+    {
+      "name": "Policy-based authorization",
+      "where": "`PermissionAuthorizationHandler`",
+      "assessment": "ok",
+      "note": "The approach ASP.NET Core recommends; matches the existing `TenantAccessHandler` in the repo."
+    },
+    {
+      "name": "Cache-aside",
+      "where": "`PermissionCache`",
+      "assessment": "warn",
+      "note": "Reads go through the cache, but nothing evicts entries when the source data changes."
+    }
+  ],
+  "pattern_suggestions": [
+    {
+      "where": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "problem": "The cache is not cleared when UserRole/RolePermission changes",
+      "pattern": "Domain event + cache-evicting handler",
+      "why": "Role changes take effect at once; costs one event and one small handler, like the `OrderStatusChanged` event the repo already uses",
+      "timing": "now"
+    }
+  ],
+  "security": {
+    "note": "Lists every endpoint of the 2 affected controllers (OrdersController, ShipmentsController), including actions outside the diff.",
+    "endpoints": [
+      {
+        "endpoint": "GET /api/orders",
+        "protection": "`[Authorize(Policy = \"Orders.View\")]`",
+        "scope": "Tenant from the principal, but only the first tenant",
+        "status": "warn",
+        "evidence": "`src/Application/Orders/OrderQueries.cs:48`"
+      },
+      {
+        "endpoint": "POST /api/orders/{id}/approve",
+        "protection": "`[Authorize(Policy = \"Orders.Approve\")]`",
+        "scope": "Checks that `request.TenantId` is one of the user's tenants before approving",
+        "status": "pass",
+        "evidence": "`src/Api/Controllers/OrdersController.cs:61`"
+      },
+      {
+        "endpoint": "GET /api/shipments",
+        "protection": "`[Authorize(Policy = \"Shipments.View\")]`",
+        "scope": "Tenant from the principal",
+        "status": "pass",
+        "evidence": "`src/Api/Controllers/ShipmentsController.cs:24`"
+      },
+      {
+        "endpoint": "GET /api/shipments/export",
+        "protection": "Only `[Authorize]` (being signed in is enough)",
+        "scope": "No tenant filter",
+        "status": "fail",
+        "evidence": "`src/Api/Controllers/ShipmentsController.cs:88`"
+      }
+    ]
+  },
+  "deploy": {
+    "note": "Not safe to deploy yet: step 2 is missing.",
+    "steps": [
+      "Run Liquibase `rbac-001-tables` and `rbac-002-tenant-scope` before deploying the API.",
+      "Assign roles to existing users: NO changeset yet (F-2). Deployed as is, every existing user gets 403.",
+      "If the default of 30 minutes is not wanted, set `PermissionCache:TtlMinutes` per environment.",
+      "Deploy the API. The frontend needs no change because 403 is already handled globally."
+    ],
+    "rollback": "Redeploy the previous image. The RBAC tables are new and the old version never reads them, so leave them; no database rollback is needed. No existing data is overwritten."
+  },
+  "performance": {
+    "method_note": "Base and PR compared on the same machine, Release build, same seed data. Micro measured with BenchmarkDotNet and MemoryDiagnoser; the API ran for real on local under k6 (50 virtual users, 60 s after a 15 s warm-up, 3 runs per side); GC recorded with dotnet-counters during the load.",
+    "environment": "MacBook Pro M2, .NET 8 Release, PostgreSQL 16 local, seed of 20k orders / 2 tenants",
+    "benchmarks": [
+      {
+        "scenario": "`PermissionAuthorizationHandler.HandleRequirementAsync` (cache hit)",
+        "level": "micro",
+        "tool": "BenchmarkDotNet",
+        "method": "[MemoryDiagnoser], 15 iterations",
+        "runs": 1,
+        "noise_pct": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/bdn-PermissionCheckBench.json"
+        ],
+        "metrics": [
+          {
+            "name": "Mean",
+            "base": "—",
+            "head": "1.9 µs",
+            "delta": "new"
+          },
+          {
+            "name": "Allocated / op",
+            "base": "—",
+            "head": "1.2 KB",
+            "delta": "new"
+          },
+          {
+            "name": "Gen0 / 1k op",
+            "base": "—",
+            "head": "0.31",
+            "delta": "new"
+          }
+        ],
+        "note": "New method, so there is no base. Each check builds a new `HashSet` from the permission list (1.2 KB per call); it could be cached per user (F-8)."
+      },
+      {
+        "scenario": "GET /api/orders?page=1 (Tenant A user)",
+        "level": "api",
+        "tool": "k6 + dotnet-counters",
+        "method": "50 VU × 60 s after a 15 s warm-up; dotnet-counters System.Runtime",
+        "runs": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/k6-base.json",
+          "evidence/9f8e7d6/k6-head.json",
+          "evidence/9f8e7d6/counters-base.csv",
+          "evidence/9f8e7d6/counters-head.csv"
+        ],
+        "metrics": [
+          {
+            "name": "p50",
+            "base": "18 ms",
+            "head": "21 ms",
+            "delta": "+17%",
+            "verdict": "worse"
+          },
+          {
+            "name": "p95",
+            "base": "41 ms",
+            "head": "72 ms",
+            "delta": "+76%",
+            "verdict": "worse"
+          },
+          {
+            "name": "Throughput",
+            "base": "1,980 req/s",
+            "head": "1,610 req/s",
+            "delta": "−19%",
+            "verdict": "worse"
+          },
+          {
+            "name": "% time in GC",
+            "base": "2.1%",
+            "head": "4.8%",
+            "delta": "+2.7 pt",
+            "verdict": "worse"
+          },
+          {
+            "name": "Gen2 GC",
+            "base": "0",
+            "head": "3",
+            "delta": "+3",
+            "verdict": "worse"
+          },
+          {
+            "name": "Errors",
+            "base": "0%",
+            "head": "0%",
+            "delta": "0",
+            "verdict": "same"
+          }
+        ]
+      },
+      {
+        "scenario": "Order tenant filter query",
+        "level": "db",
+        "tool": "PostgreSQL 16 · EXPLAIN (ANALYZE, BUFFERS)",
+        "runs": 3,
+        "measured": true,
+        "evidence": [
+          "evidence/9f8e7d6/explain-base.txt",
+          "evidence/9f8e7d6/explain-head.txt"
+        ],
+        "metrics": [
+          {
+            "name": "Execution time",
+            "base": "3.2 ms",
+            "head": "9.8 ms",
+            "delta": "+206%",
+            "verdict": "worse"
+          },
+          {
+            "name": "Plan",
+            "base": "Index Scan",
+            "head": "Seq Scan on Orders",
+            "delta": "",
+            "verdict": "worse"
+          }
+        ],
+        "note": "Missing index (TenantId, CreatedAt) (F-6)."
+      }
+    ],
+    "notes": [
+      "p95 grows mainly from the Seq Scan and allocations in the permission handler; Gen2 GCs appear when the cache loads a large permission list."
+    ],
+    "suggested": [
+      "Measure the API and the query again after adding index (TenantId, CreatedAt)",
+      "Measure the micro benchmark again after caching the permission set per user"
+    ]
+  },
+  "checklists": [
+    {
+      "kind": "convention",
+      "items": [
+        {
+          "check": "Business failures return `Result<T>`, no exceptions",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/PermissionService.cs:30`"
+        },
+        {
+          "check": "Async passes `CancellationToken` all the way",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/IPermissionService.cs:7`"
+        },
+        {
+          "check": "Logging uses message templates",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:52`"
+        },
+        {
+          "check": "Policy names come from constants, not literals",
+          "status": "warn",
+          "evidence": "`src/Api/Controllers/ShipmentsController.cs:24`"
+        }
+      ]
+    },
+    {
+      "kind": "breaking",
+      "items": [
+        {
+          "check": "Existing endpoints now require a permission: users without a role get 403",
+          "status": "fail",
+          "evidence": "Depends on seeding roles for existing users (F-2)"
+        },
+        {
+          "check": "No route, DTO or error shape changed",
+          "status": "pass",
+          "evidence": "The controller diff only adds attributes"
+        },
+        {
+          "check": "Migrations only add tables and have a rollback",
+          "status": "pass",
+          "evidence": "`db/changelog/rbac-001-tables.xml:1`"
+        }
+      ]
+    },
+    {
+      "kind": "hidden_bugs",
+      "items": [
+        {
+          "check": "A claim with several values (`tenant_id`) is read in full",
+          "status": "fail",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:48`"
+        },
+        {
+          "check": "The cache is cleared when the source data changes",
+          "status": "fail",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:22`"
+        },
+        {
+          "check": "The cache key includes the userId",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:30`"
+        },
+        {
+          "check": "No `DateTime.Now` in logic",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCache.cs:35`"
+        }
+      ]
+    },
+    {
+      "kind": "tests",
+      "items": [
+        {
+          "check": "Filters have a test for data that must NOT appear",
+          "status": "pass",
+          "evidence": "`tests/UnitTests/Orders/OrderQueryTests.cs:58`"
+        },
+        {
+          "check": "A test for a multi-tenant user (AC-3)",
+          "status": "fail",
+          "evidence": "None"
+        },
+        {
+          "check": "A test that a role change takes effect at once (AC-4)",
+          "status": "fail",
+          "evidence": "None"
+        },
+        {
+          "check": "The BR-1 test fails without the Admin rule",
+          "status": "fail",
+          "evidence": "`tests/UnitTests/Auth/AdminPermissionTests.cs:15`"
+        },
+        {
+          "check": "No unjustified new coverage exclusion",
+          "status": "fail",
+          "evidence": "`.github/workflows/ci.yml:41`"
+        },
+        {
+          "check": "No test that only adds coverage (DTO, mock-only)",
+          "status": "fail",
+          "evidence": "`tests/UnitTests/Auth/RoleDtoTests.cs:8`"
+        }
+      ]
+    },
+    {
+      "kind": "solid",
+      "items": [
+        {
+          "check": "D: the handler does not depend on `DbContext`",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:14`"
+        },
+        {
+          "check": "S: `PermissionService` only derives permissions; no caching or logging",
+          "status": "pass",
+          "evidence": "`src/Application/Auth/PermissionService.cs:12`"
+        }
+      ]
+    },
+    {
+      "kind": "security",
+      "items": [
+        {
+          "check": "Default deny: a FallbackPolicy covers endpoints that declare no policy",
+          "status": "fail",
+          "evidence": "`src/Api/Program.cs:57`"
+        },
+        {
+          "check": "IDOR: ids from the route are checked against the user's tenants before read/write",
+          "status": "pass",
+          "evidence": "`src/Api/Controllers/OrdersController.cs:61`"
+        },
+        {
+          "check": "The tenant comes from the principal, not the query string",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:44`"
+        },
+        {
+          "check": "Privilege escalation: the PR adds no API that writes `UserRole`",
+          "status": "pass",
+          "evidence": "No endpoint in the diff writes `UserRole`"
+        },
+        {
+          "check": "Tokens and permission lists are not logged",
+          "status": "pass",
+          "evidence": "`src/Api/Auth/PermissionAuthorizationHandler.cs:52`"
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "items": [
+        {
+          "check": "Migrations run before the API",
+          "status": "pass",
+          "evidence": "`db/changelog/db.changelog-master.xml:41`"
+        },
+        {
+          "check": "Data for existing users (role seed/backfill)",
+          "status": "fail",
+          "evidence": "No changeset seeds `UserRole`"
+        },
+        {
+          "check": "Old and new versions side by side during a rolling deploy",
+          "status": "pass",
+          "evidence": "The old version does not read the new tables"
+        },
+        {
+          "check": "New configuration has a default",
+          "status": "pass",
+          "evidence": "`src/Infrastructure/Auth/PermissionCacheOptions.cs:8`"
+        }
+      ]
+    },
+    {
+      "kind": "performance",
+      "items": [
+        {
+          "check": "No N+1",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:40-52`"
+        },
+        {
+          "check": "New filter columns are indexed",
+          "status": "fail",
+          "evidence": "`db/changelog/rbac-002-tenant-scope.xml:12`"
+        },
+        {
+          "check": "Reads use `AsNoTracking`",
+          "status": "pass",
+          "evidence": "`src/Application/Orders/OrderQueries.cs:41`"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "blocker",
+      "category": "Spec",
+      "location": "`src/Infrastructure/Auth/PermissionCache.cs:22`",
+      "issue": "A role change does not clear the cache; old permissions stay valid for up to 30 minutes (contradicts AC-4).",
+      "fix": "Raise an event when `UserRole`/`RolePermission` changes and evict the cache for that userId in its handler.",
+      "confidence": 95,
+      "source": "pr-spec-review",
+      "comment": "AC-4 asks for role changes to take effect immediately, but PermissionCache (src/Infrastructure/Auth/PermissionCache.cs:22) keeps permissions for 30 minutes and is not cleared when a role changes. Could you raise an event when UserRole/RolePermission changes and evict the cache for that userId in the handler? A test that changes a role and calls the endpoint again would prove it."
+    },
+    {
+      "id": "F-2",
+      "severity": "blocker",
+      "category": "Deploy",
+      "location": "`db/changelog/rbac-001-tables.xml:1`",
+      "issue": "Existing users have no `UserRole` row; right after deployment every request they make to an endpoint with a policy returns 403.",
+      "fix": "Add a changeset that assigns a default role to existing users (the PO decides which), run before deploying the API.",
+      "confidence": 90,
+      "source": "pr-spec-review",
+      "comment": "After this deploys, existing users have no row in UserRole, so every endpoint that just got a policy will return 403 for them. I suggest a Liquibase changeset that gives existing users a default role (the PO needs to decide which one), run before the API is deployed."
+    },
+    {
+      "id": "F-3",
+      "severity": "major",
+      "category": "Bug",
+      "location": "`src/Application/Orders/OrderQueries.cs:48`",
+      "issue": "`User.FindFirst(\"tenant_id\")` only takes the first tenant; a user assigned to several tenants sees one tenant's data (AC-3 only partly met).",
+      "fix": "Use `FindAll(\"tenant_id\")` and filter by the list of tenants; add a test for a user with 2 tenants.",
+      "confidence": 92,
+      "source": "pr-spec-review",
+      "comment": "In OrderQueries.cs:48, FindFirst(\"tenant_id\") returns only the first claim, so a user assigned to several tenants sees requests from one tenant only (AC-3). Could you switch to FindAll and filter by the tenant list, with a test for a user who has 2 tenants?"
+    },
+    {
+      "id": "F-4",
+      "severity": "major",
+      "category": "Security",
+      "location": "`src/Api/Middleware/ErrorHandlingMiddleware.cs:31`",
+      "issue": "500 responses return the raw `exception.Message`, exposing table names and SQL to the client.",
+      "fix": "Use `FindAll(\"tenant_id\")` and filter by the list of tenants; add a test for a user with 2 tenants.",
+      "confidence": 90,
+      "source": "pr-spec-review",
+      "comment": "In `src/Api/Middleware/ErrorHandlingMiddleware.cs:31` the 500 response returns `exception.Message`, so a failing query exposes table names and SQL. Could you return a generic message with the `traceId` and keep the details in the log?"
+    }
+  ],
+  "human_must_check": [
+    "`src/Application/Orders/OrderQueries.cs:40-52`: the tenant must come from the principal (every `tenant_id` claim), never from the query string",
+    "`src/Api/Controllers/ShipmentsController.cs`: go through every action, especially those outside the diff",
+    "`db/changelog/rbac-001-tables.xml`: changeset order and the plan for giving existing users a role"
+  ]
+}
