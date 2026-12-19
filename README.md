@@ -4,7 +4,7 @@ A Claude Code skill and deterministic .NET 10 report engine for reviewing pull r
 
 Instead of relying solely on an LLM to "promise" it checked every acceptance criterion, `pr-spec-review` enforces review integrity with a strict validator (`PrReport`) that blocks HTML report generation if any AC is skipped, if a test only exists to pad coverage, if benchmark numbers are unverified, or if bilingual reports drift out of sync.
 
-![Report header with verdict, risk and totals](docs/images/report-header.png)
+![Report header and AC traceability table](docs/images/report-traceability.png)
 
 ![Before/after 3D building of an authorization change](docs/images/before-after-building.png)
 
