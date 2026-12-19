@@ -68,6 +68,7 @@ Invoke the skill explicitly by name: `/pr-spec-review` in Claude Code, Copilot a
 | `--lang vi \| en \| both` | Report language (defaults to the language you prompt in). |
 | `--bench` | Run micro, DB, and bundle benchmarks even for non-high-risk PRs. |
 | `--bench api` / `--bench web` | Run local load tests (`k6`) or Lighthouse audits against base vs. head. |
+| `--analogy on \| off` | Force the 3D before/after building on or off. By default it is drawn only for access, layering and control-flow changes. |
 | `--code-review` | Also run the agent's own code-review skill (Claude Code's `/code-review`) for hidden-bug detection; agents without one say so and rely on the hidden-bug checklist. |
 
 Reports are saved outside the reviewed repository in `~/pr-reviews/<repo>/PR-<n>/` so nothing is accidentally committed. Multiple PR links trigger **batch mode**, generating a risk-sorted summary page (`index-<date>.<lang>.html`).

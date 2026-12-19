@@ -88,7 +88,7 @@ Dùng skill pr-spec-review để review https://github.com/<org>/<repo>/pull/123
 Không chạy benchmark API.
 ```
 
-Các tuỳ chọn (`--lang`, `--bench`, `--bench api`, `--bench web`, `--code-review`) là chữ trong yêu cầu; agent nào cũng hiểu như nhau.
+Các tuỳ chọn (`--lang`, `--bench`, `--bench api`, `--bench web`, `--analogy on|off`, `--code-review`) là chữ trong yêu cầu; agent nào cũng hiểu như nhau.
 
 ## 5. Những gì khác đi
 

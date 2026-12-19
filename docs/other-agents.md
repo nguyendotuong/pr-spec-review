@@ -88,7 +88,7 @@ Use the pr-spec-review skill to review https://github.com/<org>/<repo>/pull/123 
 Do not run API benchmarks.
 ```
 
-The options (`--lang`, `--bench`, `--bench api`, `--bench web`, `--code-review`) are plain text in the request; every agent reads them the same way.
+The options (`--lang`, `--bench`, `--bench api`, `--bench web`, `--analogy on|off`, `--code-review`) are plain text in the request; every agent reads them the same way.
 
 ## 5. What works differently
 

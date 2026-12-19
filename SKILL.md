@@ -21,6 +21,7 @@ Report language: `--lang vi`, `--lang en` or `--lang both`. Without the option, 
 - One or more PR links (preferred), numbers or branches. If none, ask. A link carries the host, organization and repository; a bare number only works inside a clone of the right repository.
 - `--lang vi | en | both`.
 - `--bench` (micro, DB and bundle benchmarks even for non-high-risk PRs), `--bench api`, `--bench web`.
+- `--analogy on | off`: force the before/after building (Step 7) on or off. Without it, Step 7 decides from what the PR changes.
 - `--code-review`: also run the agent's own code-review skill or command for hidden bugs (Step 8; in Claude Code, `code-review`). Off by default, because the reviewer usually runs it separately.
 
 ## When to read each reference
@@ -100,7 +101,10 @@ Why: CI and Sonar already build the PR, run every test and enforce the coverage 
 1. List every class/interface/component the PR adds or modifies plus the existing ones it calls directly: name, layer, role, change type.
 2. Trace the main path from the entry point (controller action, consumer, background job, route/page) through middleware, validation, handlers/services, domain, persistence, events, external clients.
 3. Mermaid `sequenceDiagram` of that path (one per entry point for two or three; under ~15 participants; `alt` for the main failure branch) and `classDiagram` of the changed types and their direct collaborators. Describe the flow in 2-3 sentences. Diagrams come from the code read, not from names. Syntax rules: `report-schema.md`, "Diagrams".
-4. **Before/after building** (`flow.analogy`): only when the PR changes who can reach what, the layers a request passes, or a control flow that a non-developer understands better as a building than as the sequence diagram (authorization, tenant scope, middleware, gateways, caching). Omit it for calculations, state machines, refactors and low-risk PRs. Rules: `report-schema.md`, "Diagrams".
+4. **Before/after building** (`flow.analogy`). Rules: `report-schema.md`, "Diagrams".
+   - Without `--analogy`: only when the PR changes who can reach what, the layers a request passes, or a control flow that a non-developer understands better as a building than as the sequence diagram (authorization, tenant scope, middleware, gateways, caching). Omit it for calculations, state machines, refactors and low-risk PRs.
+   - `--analogy on`: draw it for any PR that changes code a request passes through, refactors and low-risk PRs included. A PR that changes nothing a request passes through (only docs, tests or styling): omit it and say why in chat; never draw a check the code does not have to fill the picture.
+   - `--analogy off`: omit it.
 
 ## Step 8: Checklists, security, deployment, hidden bugs
 
